@@ -8,7 +8,7 @@
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
         body { background: #030308; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; color: #fff; }
         
-        #game-container { position: relative; width: 850px; height: 450px; background: radial-gradient(circle, #0f172a 0%, #020617 100%); border: 4px solid #4f46e5; border-radius: 20px; box-shadow: 0 0 50px rgba(79, 70, 229, 0.4); overflow: hidden; }
+        #game-container { position: relative; width: 100%; max-width: 850px; height: 450px; background: radial-gradient(circle, #0f172a 0%, #020617 100%); border: 4px solid #4f46e5; border-radius: 20px; box-shadow: 0 0 50px rgba(79, 70, 229, 0.4); overflow: hidden; margin: 10px; }
         canvas { display: block; width: 100%; height: 100%; }
 
         /* UI Overlay Screen Style */
@@ -26,5 +26,305 @@
         .btn:hover { transform: scale(1.05) translateY(-2px); box-shadow: 0 0 35px rgba(6, 186, 212, 0.7); }
 
         /* Mode Selection System */
-        .mode-container { display: flex; gap: 15px; margin-top: 10px; }
-        .btn-mode { padding: 12px 25px; font-size: 1.1rem; font-weight: 800; border: none; border-radius: 12px;
+        .mode-container { display: flex; gap: 15px; margin-top: 10px; margin-bottom: 20px; }
+        .btn-mode { padding: 12px 25px; font-size: 1.1rem; font-weight: 800; border: 2px solid #334155; border-radius: 12px; background: rgba(30, 41, 59, 0.5); color: #94a3b8; cursor: pointer; transition: all 0.2s; }
+        .btn-mode.active { background: #4f46e5; color: #fff; border-color: #38bdf8; box-shadow: 0 0 15px rgba(79, 70, 229, 0.6); }
+
+        /* HUD */
+        #hud { position: absolute; top: 15px; left: 20px; right: 20px; display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; font-family: monospace; z-index: 5; pointer-events: none; }
+        .hud-item { background: rgba(15, 23, 42, 0.7); padding: 6px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); }
+        
+        /* Mobile Touch Zone Instructions */
+        .mobile-hint { position: absolute; bottom: 10px; text-align: center; width: 100%; font-size: 0.85rem; color: #64748b; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- HUD Tracker -->
+        <div id="hud">
+            <div class="hud-item">SCORE: <span id="score-val">0</span></div>
+            <div class="hud-item">MODE: <span id="mode-val">NORMAL</span></div>
+        </div>
+
+        <!-- Canvas Platform -->
+        <canvas id="gameCanvas" width="850" height="450"></canvas>
+
+        <!-- Start Screen Menu -->
+        <div id="start-screen" class="screen">
+            <h1>SUPER FAHIM</h1>
+            <p>Jump over dangerous neon gaps and spikes. Avoid falling down!</p>
+            
+            <div class="info-box">
+                <strong>Controls:</strong> Tap anywhere on screen / Press <strong>SPACEBAR</strong> or <strong>UP ARROW</strong> to Jump. Double jump is supported!
+            </div>
+
+            <div class="mode-container">
+                <button class="btn-mode active" onclick="setMode('normal')">NORMAL</button>
+                <button class="btn-mode" onclick="setMode('hard')">HARD</button>
+            </div>
+
+            <button class="btn" onclick="startGame()">START GAME</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameover-screen" class="screen hidden">
+            <h1 style="background: linear-gradient(45deg, #ef4444, #f97316); -webkit-background-clip: text;">GAME OVER</h1>
+            <p>Fahim fell into the abyss! Final Score: <strong id="final-score" style="color:#38bdf8;">0</strong></p>
+            <button class="btn" onclick="startGame()">TRY AGAIN</button>
+        </div>
+
+        <div class="mobile-hint">Tap Screen to Jump</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game Configuration & State Variables
+        let gameActive = false;
+        let score = 0;
+        let gameSpeed = 4.5;
+        let difficultyMode = 'normal';
+
+        // Entities
+        let player;
+        let platforms = [];
+        let particles = [];
+        const gravity = 0.6;
+
+        class Player {
+            constructor() {
+                this.x = 120;
+                this.y = 200;
+                this.width = 30;
+                this.height = 40;
+                this.vy = 0;
+                this.jumpStrength = -12;
+                this.jumps = 0;
+                this.maxJumps = 2;
+                this.color = '#38bdf8';
+            }
+
+            jump() {
+                if (this.jumps < this.maxJumps) {
+                    this.vy = this.jumpStrength;
+                    this.jumps++;
+                    createJumpParticles(this.x + this.width/2, this.y + this.height);
+                }
+            }
+
+            update() {
+                this.vy += gravity;
+                this.y += this.vy;
+
+                // Ceiling constraint
+                if (this.y < 0) {
+                    this.y = 0;
+                    this.vy = 0;
+                }
+            }
+
+            draw() {
+                // Neon shadow effect
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                
+                // Draw Fahim Avatar character block
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Stylized detail visor lines
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(this.x + 15, this.y + 8, 12, 5);
+
+                // Reset shadow properties for global performance
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        class Platform {
+            constructor(x, y, width, height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.color = '#4f46e5';
+            }
+
+            update() {
+                this.x -= gameSpeed;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Neon top rim line accent
+                ctx.fillStyle = '#a78bfa';
+                ctx.fillRect(this.x, this.y, this.width, 4);
+            }
+        }
+
+        function createJumpParticles(x, y) {
+            for(let i=0; i<8; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 2,
+                    radius: Math.random() * 3 + 1,
+                    alpha: 1
+                });
+            }
+        }
+
+        function setMode(mode) {
+            difficultyMode = mode;
+            document.querySelectorAll('.btn-mode').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('mode-val').innerText = mode.toUpperCase();
+        }
+
+        function generateInitialPlatforms() {
+            platforms = [];
+            // Safe Starting Platform
+            platforms.push(new Platform(0, 320, 450, 150));
+            // Progressive procedural layout initialization
+            let currentX = 450;
+            for (let i = 0; i < 5; i++) {
+                let gap = Math.random() * 70 + 80;
+                let width = Math.random() * 150 + 200;
+                let y = 280 + Math.random() * 80;
+                platforms.push(new Platform(currentX + gap, y, width, 200));
+                currentX += gap + width;
+            }
+        }
+
+        function spawnNextPlatform() {
+            let lastPlatform = platforms[platforms.length - 1];
+            if (lastPlatform.x + lastPlatform.width < canvas.width + 300) {
+                let minGap = difficultyMode === 'hard' ? 110 : 80;
+                let maxGap = difficultyMode === 'hard' ? 190 : 150;
+                let gap = Math.random() * (maxGap - minGap) + minGap;
+                
+                let width = Math.random() * 100 + 150;
+                let y = 260 + Math.random() * 100;
+                platforms.push(new Platform(lastPlatform.x + lastPlatform.width + gap, y, width, 200));
+            }
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            
+            score = 0;
+            gameSpeed = difficultyMode === 'hard' ? 6.5 : 4.5;
+            player = new Player();
+            generateInitialPlatforms();
+            particles = [];
+            gameActive = true;
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        // Action Handlers
+        function triggerJump() {
+            if (gameActive && player) {
+                player.jump();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                triggerJump();
+            }
+        });
+
+        // Touch Input Integration for Mobile Device Screens
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            triggerJump();
+        }, { passive: false });
+
+        // Game Loop Updates & Rendering logic
+        function update() {
+            if (!gameActive) return;
+
+            player.update();
+            
+            // Score calculations based on survival frames
+            score++;
+            document.getElementById('score-val').innerText = score;
+            if (score % 400 === 0) gameSpeed += 0.5; // Dynamic speed scaling
+
+            // Update Platforms layout structures
+            platforms.forEach(platform => platform.update());
+            spawnNextPlatform();
+            
+            // Filter off-screen platforms
+            platforms = platforms.filter(p => p.x + p.width > 0);
+
+            // Handle Character Collision Matrices
+            let onPlatform = false;
+            for (let platform of platforms) {
+                if (player.x + player.width > platform.x && 
+                    player.x < platform.x + platform.width &&
+                    player.y + player.height >= platform.y && 
+                    player.y + player.height - player.vy <= platform.y + 12) {
+                    
+                    player.y = platform.y - player.height;
+                    player.vy = 0;
+                    player.jumps = 0;
+                    onPlatform = true;
+                    break;
+                }
+            }
+
+            // Fall Condition Death zone check boundaries
+            if (player.y > canvas.height) {
+                gameOver();
+            }
+
+            // Update VFX jump step particles
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.04;
+                if (p.alpha <= 0) particles.splice(index, 1);
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw game environmental platforms
+            platforms.forEach(platform => platform.draw());
+
+            // Draw Jump tracking trail details
+            particles.forEach(p => {
+                ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw main player
+            if (player) player.draw();
+        }
+
+        function cycle() {
+            update();
+            draw();
+            requestAnimationFrame(cycle);
+        }
+
+        // Init System Loop cycle runtime trigger 
+        cycle();
+    </script>
+</body>
+</html>
