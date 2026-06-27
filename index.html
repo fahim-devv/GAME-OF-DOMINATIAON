@@ -41,36 +41,32 @@
 <body>
 
     <div id="game-container">
-        <!-- HUD Tracker -->
         <div id="hud">
             <div class="hud-item">SCORE: <span id="score-val">0</span></div>
-            <div class="hud-item">MODE: <span id="mode-val">NORMAL</span></div>
+            <div class="hud-item">SPEED: <span id="speed-val">1.0x</span></div>
         </div>
 
-        <!-- Canvas Platform -->
         <canvas id="gameCanvas" width="850" height="450"></canvas>
 
-        <!-- Start Screen Menu -->
         <div id="start-screen" class="screen">
             <h1>SUPER FAHIM</h1>
-            <p>Jump over dangerous neon gaps and spikes. Avoid falling down!</p>
+            <p>Jumping challenge! Score barar sathe sathe game er speed ebong difficulty automatic bere jabe!</p>
             
             <div class="info-box">
-                <strong>Controls:</strong> Tap anywhere on screen / Press <strong>SPACEBAR</strong> or <strong>UP ARROW</strong> to Jump. Double jump is supported!
+                <strong>Controls:</strong> Mobile screen e jekhanei ichche **Tap** koro jump korar jonno. Double jump support kore!
             </div>
 
             <div class="mode-container">
-                <button class="btn-mode active" onclick="setMode('normal')">NORMAL</button>
-                <button class="btn-mode" onclick="setMode('hard')">HARD</button>
+                <button class="btn-mode active" onclick="setMode('normal')">NORMAL START</button>
+                <button class="btn-mode" onclick="setMode('hard')">HARD START</button>
             </div>
 
             <button class="btn" onclick="startGame()">START GAME</button>
         </div>
 
-        <!-- Game Over Screen -->
         <div id="gameover-screen" class="screen hidden">
             <h1 style="background: linear-gradient(45deg, #ef4444, #f97316); -webkit-background-clip: text;">GAME OVER</h1>
-            <p>Fahim fell into the abyss! Final Score: <strong id="final-score" style="color:#38bdf8;">0</strong></p>
+            <p>High Score target koro! Final Score: <strong id="final-score" style="color:#38bdf8;">0</strong></p>
             <button class="btn" onclick="startGame()">TRY AGAIN</button>
         </div>
 
@@ -85,6 +81,7 @@
         let gameActive = false;
         let score = 0;
         let gameSpeed = 4.5;
+        let baseSpeed = 4.5;
         let difficultyMode = 'normal';
 
         // Entities
@@ -118,7 +115,6 @@
                 this.vy += gravity;
                 this.y += this.vy;
 
-                // Ceiling constraint
                 if (this.y < 0) {
                     this.y = 0;
                     this.vy = 0;
@@ -126,19 +122,15 @@
             }
 
             draw() {
-                // Neon shadow effect
                 ctx.shadowBlur = 15;
                 ctx.shadowColor = this.color;
                 
-                // Draw Fahim Avatar character block
                 ctx.fillStyle = this.color;
                 ctx.fillRect(this.x, this.y, this.width, this.height);
                 
-                // Stylized detail visor lines
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(this.x + 15, this.y + 8, 12, 5);
 
-                // Reset shadow properties for global performance
                 ctx.shadowBlur = 0;
             }
         }
@@ -160,7 +152,6 @@
                 ctx.fillStyle = this.color;
                 ctx.fillRect(this.x, this.y, this.width, this.height);
                 
-                // Neon top rim line accent
                 ctx.fillStyle = '#a78bfa';
                 ctx.fillRect(this.x, this.y, this.width, 4);
             }
@@ -182,17 +173,14 @@
             difficultyMode = mode;
             document.querySelectorAll('.btn-mode').forEach(btn => btn.classList.remove('active'));
             event.target.classList.add('active');
-            document.getElementById('mode-val').innerText = mode.toUpperCase();
         }
 
         function generateInitialPlatforms() {
             platforms = [];
-            // Safe Starting Platform
             platforms.push(new Platform(0, 320, 450, 150));
-            // Progressive procedural layout initialization
             let currentX = 450;
             for (let i = 0; i < 5; i++) {
-                let gap = Math.random() * 70 + 80;
+                let gap = Math.random() * 50 + 80;
                 let width = Math.random() * 150 + 200;
                 let y = 280 + Math.random() * 80;
                 platforms.push(new Platform(currentX + gap, y, width, 200));
@@ -203,12 +191,15 @@
         function spawnNextPlatform() {
             let lastPlatform = platforms[platforms.length - 1];
             if (lastPlatform.x + lastPlatform.width < canvas.width + 300) {
-                let minGap = difficultyMode === 'hard' ? 110 : 80;
-                let maxGap = difficultyMode === 'hard' ? 190 : 150;
-                let gap = Math.random() * (maxGap - minGap) + minGap;
+                // Score barar sathe sathe platform er majher gap-o shorbaichcho barano hocche
+                let speedMultiplier = gameSpeed / baseSpeed;
+                let minGap = 80 * speedMultiplier;
+                let maxGap = Math.min(180 + (score / 15), 230); // Maximum crossable gap limits
                 
-                let width = Math.random() * 100 + 150;
+                let gap = Math.random() * (maxGap - minGap) + minGap;
+                let width = Math.max(250 - (score / 20), 110); // Score barle platform choto hobe!
                 let y = 260 + Math.random() * 100;
+                
                 platforms.push(new Platform(lastPlatform.x + lastPlatform.width + gap, y, width, 200));
             }
         }
@@ -218,7 +209,8 @@
             document.getElementById('gameover-screen').classList.add('hidden');
             
             score = 0;
-            gameSpeed = difficultyMode === 'hard' ? 6.5 : 4.5;
+            baseSpeed = difficultyMode === 'hard' ? 6.5 : 4.5;
+            gameSpeed = baseSpeed;
             player = new Player();
             generateInitialPlatforms();
             particles = [];
@@ -231,7 +223,6 @@
             document.getElementById('gameover-screen').classList.remove('hidden');
         }
 
-        // Action Handlers
         function triggerJump() {
             if (gameActive && player) {
                 player.jump();
@@ -245,86 +236,4 @@
             }
         });
 
-        // Touch Input Integration for Mobile Device Screens
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            triggerJump();
-        }, { passive: false });
-
-        // Game Loop Updates & Rendering logic
-        function update() {
-            if (!gameActive) return;
-
-            player.update();
-            
-            // Score calculations based on survival frames
-            score++;
-            document.getElementById('score-val').innerText = score;
-            if (score % 400 === 0) gameSpeed += 0.5; // Dynamic speed scaling
-
-            // Update Platforms layout structures
-            platforms.forEach(platform => platform.update());
-            spawnNextPlatform();
-            
-            // Filter off-screen platforms
-            platforms = platforms.filter(p => p.x + p.width > 0);
-
-            // Handle Character Collision Matrices
-            let onPlatform = false;
-            for (let platform of platforms) {
-                if (player.x + player.width > platform.x && 
-                    player.x < platform.x + platform.width &&
-                    player.y + player.height >= platform.y && 
-                    player.y + player.height - player.vy <= platform.y + 12) {
-                    
-                    player.y = platform.y - player.height;
-                    player.vy = 0;
-                    player.jumps = 0;
-                    onPlatform = true;
-                    break;
-                }
-            }
-
-            // Fall Condition Death zone check boundaries
-            if (player.y > canvas.height) {
-                gameOver();
-            }
-
-            // Update VFX jump step particles
-            particles.forEach((p, index) => {
-                p.x += p.vx;
-                p.y += p.vy;
-                p.alpha -= 0.04;
-                if (p.alpha <= 0) particles.splice(index, 1);
-            });
-        }
-
-        function draw() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Draw game environmental platforms
-            platforms.forEach(platform => platform.draw());
-
-            // Draw Jump tracking trail details
-            particles.forEach(p => {
-                ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            // Draw main player
-            if (player) player.draw();
-        }
-
-        function cycle() {
-            update();
-            draw();
-            requestAnimationFrame(cycle);
-        }
-
-        // Init System Loop cycle runtime trigger 
-        cycle();
-    </script>
-</body>
-</html>
+        canvas.addEventListener('touchstart', (
