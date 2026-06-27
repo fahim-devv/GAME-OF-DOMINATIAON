@@ -34,7 +34,6 @@
         #hud { position: absolute; top: 15px; left: 20px; right: 20px; display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; font-family: monospace; z-index: 5; pointer-events: none; }
         .hud-item { background: rgba(15, 23, 42, 0.7); padding: 6px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); }
         
-        /* Mobile Touch Zone Instructions */
         .mobile-hint { position: absolute; bottom: 10px; text-align: center; width: 100%; font-size: 0.85rem; color: #64748b; pointer-events: none; }
     </style>
 </head>
@@ -50,10 +49,10 @@
 
         <div id="start-screen" class="screen">
             <h1>SUPER FAHIM</h1>
-            <p>Jumping challenge! Score barar sathe sathe game er speed ebong difficulty automatic bere jabe!</p>
+            <p>Score barar sathe sathe game-er speed automatic barte thakbe!</p>
             
             <div class="info-box">
-                <strong>Controls:</strong> Mobile screen e jekhanei ichche **Tap** koro jump korar jonno. Double jump support kore!
+                <strong>Controls:</strong> Mobile ba computer jekhanei khelo, screen-e click/tap korlei jump hobe. Double jump allowed!
             </div>
 
             <div class="mode-container">
@@ -66,7 +65,7 @@
 
         <div id="gameover-screen" class="screen hidden">
             <h1 style="background: linear-gradient(45deg, #ef4444, #f97316); -webkit-background-clip: text;">GAME OVER</h1>
-            <p>High Score target koro! Final Score: <strong id="final-score" style="color:#38bdf8;">0</strong></p>
+            <p>Final Score: <strong id="final-score" style="color:#38bdf8;">0</strong></p>
             <button class="btn" onclick="startGame()">TRY AGAIN</button>
         </div>
 
@@ -77,14 +76,12 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
 
-        // Game Configuration & State Variables
         let gameActive = false;
         let score = 0;
-        let gameSpeed = 4.5;
-        let baseSpeed = 4.5;
+        let gameSpeed = 5;
+        let baseSpeed = 5;
         let difficultyMode = 'normal';
 
-        // Entities
         let player;
         let platforms = [];
         let particles = [];
@@ -92,7 +89,7 @@
 
         class Player {
             constructor() {
-                this.x = 120;
+                this.x = 150;
                 this.y = 200;
                 this.width = 30;
                 this.height = 40;
@@ -124,13 +121,10 @@
             draw() {
                 ctx.shadowBlur = 15;
                 ctx.shadowColor = this.color;
-                
                 ctx.fillStyle = this.color;
                 ctx.fillRect(this.x, this.y, this.width, this.height);
-                
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(this.x + 15, this.y + 8, 12, 5);
-
                 ctx.shadowBlur = 0;
             }
         }
@@ -151,7 +145,6 @@
             draw() {
                 ctx.fillStyle = this.color;
                 ctx.fillRect(this.x, this.y, this.width, this.height);
-                
                 ctx.fillStyle = '#a78bfa';
                 ctx.fillRect(this.x, this.y, this.width, 4);
             }
@@ -172,33 +165,37 @@
         function setMode(mode) {
             difficultyMode = mode;
             document.querySelectorAll('.btn-mode').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
+            if(event) event.target.classList.add('active');
         }
 
         function generateInitialPlatforms() {
             platforms = [];
-            platforms.push(new Platform(0, 320, 450, 150));
-            let currentX = 450;
-            for (let i = 0; i < 5; i++) {
-                let gap = Math.random() * 50 + 80;
-                let width = Math.random() * 150 + 200;
-                let y = 280 + Math.random() * 80;
+            platforms.push(new Platform(0, 320, 500, 150));
+            
+            let currentX = 500;
+            for (let i = 0; i < 4; i++) {
+                let gap = Math.random() * 40 + 70;
+                let width = Math.random() * 100 + 200;
+                let y = 300;
                 platforms.push(new Platform(currentX + gap, y, width, 200));
                 currentX += gap + width;
             }
         }
 
         function spawnNextPlatform() {
+            if (platforms.length === 0) return;
+            
             let lastPlatform = platforms[platforms.length - 1];
-            if (lastPlatform.x + lastPlatform.width < canvas.width + 300) {
-                // Score barar sathe sathe platform er majher gap-o shorbaichcho barano hocche
-                let speedMultiplier = gameSpeed / baseSpeed;
-                let minGap = 80 * speedMultiplier;
-                let maxGap = Math.min(180 + (score / 15), 230); // Maximum crossable gap limits
+            if (lastPlatform.x + lastPlatform.width < canvas.width + 200) {
+                // --- SAFE CALCULATED GAP ENGINE ---
+                // Game speed barleo jate jump reach thake tar math:
+                let minGap = 70 + (gameSpeed * 2);
+                let maxGap = 110 + (gameSpeed * 4);
                 
-                let gap = Math.random() * (maxGap - minGap) + minGap;
-                let width = Math.max(250 - (score / 20), 110); // Score barle platform choto hobe!
-                let y = 260 + Math.random() * 100;
+                // Gap er range kakhono jeno playable state er baire na jay (max safe limit 240)
+                let gap = Math.min(Math.random() * (maxGap - minGap) + minGap, 240);
+                let width = Math.max(250 - (score / 15), 130); 
+                let y = 260 + Math.random() * 80;
                 
                 platforms.push(new Platform(lastPlatform.x + lastPlatform.width + gap, y, width, 200));
             }
@@ -209,7 +206,7 @@
             document.getElementById('gameover-screen').classList.add('hidden');
             
             score = 0;
-            baseSpeed = difficultyMode === 'hard' ? 6.5 : 4.5;
+            baseSpeed = difficultyMode === 'hard' ? 7 : 5;
             gameSpeed = baseSpeed;
             player = new Player();
             generateInitialPlatforms();
@@ -223,17 +220,86 @@
             document.getElementById('gameover-screen').classList.remove('hidden');
         }
 
-        function triggerJump() {
+        function handleJump(e) {
+            if (e) e.preventDefault();
             if (gameActive && player) {
                 player.jump();
             }
         }
 
+        // Event Listeners for Multi-platform Support
         window.addEventListener('keydown', (e) => {
             if (e.code === 'Space' || e.code === 'ArrowUp') {
-                e.preventDefault();
-                triggerJump();
+                handleJump(e);
             }
         });
 
-        canvas.addEventListener('touchstart', (
+        // Mobile / Mouse universal click event on Container
+        document.getElementById('game-container').addEventListener('touchstart', handleJump, { passive: false });
+        document.getElementById('game-container').addEventListener('mousedown', handleJump);
+
+        function update() {
+            if (!gameActive) return;
+
+            player.update();
+            score++;
+            
+            // Speed scaling multiplier
+            gameSpeed = baseSpeed + (score / 500); 
+            
+            document.getElementById('score-val').innerText = score;
+            document.getElementById('speed-val').innerText = (gameSpeed / baseSpeed).toFixed(1) + 'x';
+
+            platforms.forEach(platform => platform.update());
+            spawnNextPlatform();
+            
+            platforms = platforms.filter(p => p.x + p.width > 0);
+
+            // Collision Detection
+            for (let platform of platforms) {
+                if (player.x + player.width > platform.x && 
+                    player.x < platform.x + platform.width &&
+                    player.y + player.height >= platform.y && 
+                    player.y + player.height - player.vy <= platform.y + 15) {
+                    
+                    player.y = platform.y - player.height;
+                    player.vy = 0;
+                    player.jumps = 0;
+                    break;
+                }
+            }
+
+            if (player.y > canvas.height) {
+                gameOver();
+            }
+
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.04;
+                if (p.alpha <= 0) particles.splice(index, 1);
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            platforms.forEach(platform => platform.draw());
+            particles.forEach(p => {
+                ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            if (player) player.draw();
+        }
+
+        function cycle() {
+            update();
+            draw();
+            requestAnimationFrame(cycle);
+        }
+
+        cycle();
+    </script>
+</body>
+</html>
